@@ -65,8 +65,17 @@ export async function onRequest({ request, env }) {
     try { input = JSON.parse(raw); } catch { fail(400, 'Solicitação inválida.'); }
     if (!input || typeof input !== 'object') fail(400, 'Solicitação inválida.');
     const group = data.groups.find(entry => entry.id === input.groupId);
-    if (['group', 'item', 'access', 'revoke', 'inventory'].includes(input.action) && !admin) {
+    if (['group', 'access', 'revoke', 'inventory'].includes(input.action) && !admin) {
       fail(403, 'Ação exclusiva do administrador.');
+    }
+    function record(item, quantity) {
+      if (data.history.length >= 10000) fail(409, 'Limite de registros atingido.');
+      data.history.unshift({
+        itemId: item.id, operationId: input.operationId, action: input.action,
+        quantity, at: new Date().toISOString(),
+        by: clean(user.user_metadata?.full_name, 120) || clean(user.email, 254),
+        note: clean(input.note, 250)
+      });
     }
     if (input.action === 'group') {
       const name = clean(input.name, 100), responsible = clean(input.responsible, 120);
@@ -79,13 +88,21 @@ export async function onRequest({ request, env }) {
         data.groups.push({ id: crypto.randomUUID(), name, responsible, people });
       }
     } else if (input.action === 'item') {
+      if (!group || (!admin && !allowed.has(group.id))) fail(404, 'Grupo não encontrado.');
+      if (!uuid.test(input.operationId || '')) fail(400, 'Identificador do cadastro inválido.');
+      if (data.items.some(item => item.groupId === group.id && item.registrationId === input.operationId)) return view();
       const name = clean(input.name, 120), origin = clean(input.origin, 100);
       const quantity = input.quantity;
-      if (!group || !name || !origin || !positive(quantity) || quantity < 1 || quantity > 100000) {
+      if (!name || !origin || !positive(quantity) || quantity < 1 || quantity > 100000) {
         fail(400, 'Confira item, grupo, local de origem e quantidade.');
       }
       if (data.items.length >= 1500) fail(409, 'Limite de itens atingido.');
-      data.items.push({ id: crypto.randomUUID(), groupId: group.id, name, origin, quantity, sent: 0, received: 0 });
+      const item = {
+        id: crypto.randomUUID(), groupId: group.id, registrationId: input.operationId,
+        name, origin, quantity, sent: 0, received: 0
+      };
+      data.items.push(item);
+      record(item, quantity);
     } else if (input.action === 'access' || input.action === 'revoke') {
       if (!group) fail(404, 'Grupo não encontrado.');
       if (input.action === 'revoke') {
@@ -140,12 +157,7 @@ export async function onRequest({ request, env }) {
         if (quantity > item.sent - item.received) fail(409, 'Quantidade acima do saldo em transporte.');
         item.received += quantity;
       }
-      if (data.history.length >= 10000) fail(409, 'Limite de registros atingido.');
-      data.history.unshift({
-        itemId: item.id, operationId, action: input.action, quantity, at: new Date().toISOString(),
-        by: clean(user.user_metadata?.full_name, 120) || clean(user.email, 254),
-        note: clean(input.note, 250)
-      });
+      record(item, quantity);
     } else {
       fail(400, 'Ação inválida.');
     }
