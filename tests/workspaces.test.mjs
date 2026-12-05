@@ -139,7 +139,7 @@ test('Church dashboard renders each tenant name and logo with the profile in the
   await new Promise(setImmediate);
   assert.deepEqual(h.errors,[]);
   const html=h.get('app').innerHTML;
-  assert(html.includes('<h1>Bem-vindo ao painel de gestão da '+name.replace('&','&amp;')+'</h1>'));
+  assert(html.includes('<h1><span>Bem-vindo ao painel de gestão da</span><strong>'+name.replace('&','&amp;')+'</strong></h1>'));
   assert(html.includes('src="'+(logo||'/assets/apps/church-brand.png')+'"'));
   assert.match(html,/<div class="actions church-session">.*Administrador.*admin@a\.test/);
   assert.match(html,/<header class="mobile-appbar">.*church-mobile-profile.*Administrador/);
