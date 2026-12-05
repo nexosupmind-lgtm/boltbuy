@@ -30,7 +30,7 @@ export async function onRequest({request,env}){
   const table=buy?'bolt_memberships':'bolt_commercial_memberships';
   const column=buy?'tenant_id':'client_id';
   const owners=await read(table+'?'+column+'=eq.'+id+'&role=eq.owner&select=user_id&limit=2');
-  if(!owners.length)return reply(404,{error:'Este cliente ainda não tem login administrativo. Crie o acesso no cadastro ou no Studio.'});
+  if(!owners.length)return reply(404,{code:'no_admin_access',error:'Este cliente ainda não tem login administrativo.'});
   if(owners.length!==1||!uuid.test(owners[0].user_id||''))return reply(409,{error:'Há mais de um acesso administrativo vinculado. Revise os vínculos antes de editar.'});
   const uid=owners[0].user_id;
   const authPath=base+'/auth/v1/admin/users/'+uid;

@@ -45,3 +45,18 @@ test('Credential updates are blocked for a shared owner',async t=>{
  const request=new Request('https://bolt.test/api/admin-access?product=class&id='+client,{method:'PUT',headers:{authorization:'Bearer master'},body:JSON.stringify({user_id:owner,name:'Novo',email:'new@example.com'})});
  assert.equal((await onRequest({request,env})).status,409);
 });
+
+test('A church without an owner returns the code that opens the creation form',async t=>{
+ t.mock.method(globalThis,'fetch',async url=>{
+  const path=new URL(url).pathname;
+  if(path==='/auth/v1/user')return Response.json({id:actor});
+  if(path.endsWith('/bolt_master_admins'))return Response.json([{user_id:actor}]);
+  if(path.endsWith('/bolt_commercial_clients'))return Response.json([{id:client}]);
+  if(path.endsWith('/bolt_commercial_memberships'))return Response.json([]);
+  assert.fail('Unexpected request: '+path);
+ });
+ const request=new Request('https://bolt.test/api/admin-access?product=church&id='+client,{headers:{authorization:'Bearer master'}});
+ const result=await onRequest({request,env});
+ assert.equal(result.status,404);
+ assert.equal((await result.json()).code,'no_admin_access');
+});
