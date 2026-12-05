@@ -10,7 +10,10 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export async function onRequest({ request, env }) {
   try {
     if (!['GET', 'POST'].includes(request.method)) fail(405, 'Método não permitido.');
-    if (new URL(request.url).searchParams.get('slug') !== slug) fail(404, 'Aba indisponível.');
+    const query = new URL(request.url).searchParams;
+    if (query.get('slug') !== slug) fail(404, 'Aba indisponível.');
+    const scope = query.get('group');
+    if (scope !== null && !uuid.test(scope)) fail(404, 'Link de grupo inválido.');
     const url = (env.SUPABASE_URL || '').replace(/\/$/, '');
     const key = env.SUPABASE_SERVICE_ROLE_KEY;
     if (!/^https:\/\/[^/]+\.supabase\.co$/.test(url) || !key) fail(503, 'Serviço indisponível.');
@@ -39,15 +42,18 @@ export async function onRequest({ request, env }) {
     const saved = rows[0];
     if (!saved) fail(403, 'O controle de mudança não está habilitado para esta igreja.');
     const data = saved.payload;
-    const admin = membership.some(entry => entry.role === 'owner');
-    const allowed = new Set(data.groups.filter(group => group.userId === user.id).map(group => group.id));
-    if (!admin && !allowed.size) fail(403, 'Este login não tem acesso à mudança.');
+    const owner = membership.some(entry => entry.role === 'owner');
+    const admin = owner && scope === null;
+    const allowed = new Set(data.groups
+      .filter(group => (scope === null || group.id === scope) && (owner || group.userId === user.id))
+      .map(group => group.id));
+    if (!admin && !allowed.size) fail(403, scope === null ? 'Este login não tem acesso à mudança.' : 'Este login não tem acesso a este grupo.');
     const view = () => {
       const groups = data.groups.filter(group => admin || allowed.has(group.id));
       const items = data.items.filter(item => admin || allowed.has(item.groupId));
       const ids = new Set(items.map(item => item.id));
       return reply(200, {
-        church: church.name, admin,
+        church: church.name, admin, canManage: owner,
         groups: groups.map(({ userId, loginEmail, ...group }) => admin ? { ...group, loginEmail } : group),
         items, history: data.history.filter(event => ids.has(event.itemId))
       });

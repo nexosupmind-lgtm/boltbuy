@@ -65,4 +65,20 @@ test('Move access is restricted by church and group, and partial quantities reco
  assert.equal((await call('owner',{ action:'access', groupId, email:'leader@example.test', existing:true })).status,200);
  assert.equal(createCount,1);
  assert.equal((await call('leader')).body.items[0].sent,6);
+ const ownLink = endpoint + '&group=' + groupId;
+ const otherId = second.body.groups[1].id;
+ const otherLink = endpoint + '&group=' + otherId;
+ assert.equal((await call('leader',null,otherLink)).status,403);
+ assert.equal((await call('leader',null,ownLink)).body.items.length,1);
+ await call('owner',{ action:'access', groupId:otherId, email:'leader@example.test', existing:true });
+ assert.equal((await call('leader')).body.items.length,2);
+ const scoped = await call('leader',null,ownLink);
+ assert.deepEqual(scoped.body.groups.map(group => group.id),[groupId]);
+ assert.deepEqual(scoped.body.items.map(item => item.id),[itemId]);
+ assert(scoped.body.history.every(event => event.itemId === itemId));
+ assert.equal((await call('leader',{ action:'send', itemId:item.body.items[0].id, quantity:1, operationId:crypto.randomUUID() },ownLink)).status,404);
+ assert.equal((await call('owner',null,ownLink)).body.admin,false);
+ assert.equal((await call('owner',null,ownLink)).body.canManage,true);
+ assert.equal((await call('owner',{ action:'revoke', groupId },ownLink)).status,403);
+
 });
