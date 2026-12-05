@@ -128,3 +128,21 @@ test('Workspace writes cannot bypass plan gates through nested school-life data'
  assert.equal((await h.request('PUT',{data:next,revision:1})).status,403);
  assert.equal(h.states.get(clientId).payload.schools[0].schoolLife,undefined);
 });
+
+test('Church dashboard renders each tenant name and logo with the profile in the header',async()=>{
+ for(const [name,logo] of [['Igreja A & B','https://assets.example/igreja-a.png'],['Igreja C','']]){
+  const bundle=fresh();
+  bundle.client.name=name;
+  bundle.branding.logo_url=logo;
+  const h=dom(bundle);
+  vm.runInContext(inline('SITE/Boltchurch/index.html'),h.context);
+  await new Promise(setImmediate);
+  assert.deepEqual(h.errors,[]);
+  const html=h.get('app').innerHTML;
+  assert(html.includes('<h1>Bem-vindo ao painel de gestão da '+name.replace('&','&amp;')+'</h1>'));
+  assert(html.includes('src="'+(logo||'/assets/apps/church-brand.png')+'"'));
+  assert.match(html,/<div class="actions church-session">.*Administrador.*admin@a\.test/);
+  assert.match(html,/<header class="mobile-appbar">.*church-mobile-profile.*Administrador/);
+  assert.doesNotMatch(html,/<aside[^>]*>.*class="church-profile".*<\/aside>/);
+ }
+});

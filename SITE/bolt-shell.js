@@ -3,6 +3,7 @@
 const q=new URLSearchParams(location.search),cleanPath=location.pathname.replace(/\/+$/,'').replace(/\.html$/,'')||'/',path=({'/admin':'/Salgaditos/admin','/shop':'/Salgaditos/cliente'}[cleanPath]||cleanPath),master=document.documentElement.dataset.boltApp==='master'||['/','/index'].includes(path),family=path==='/family',member=path==='/member';
 const product=master?'master':family||path.startsWith('/Boltclass')?'class':member||path.startsWith('/Boltchurch')?'church':(path.includes('/Salgaditos/')||path.includes('/delivery/')||!!window.BOLT_ROUTE_TENANT)?'buy':q.get('product');
 if(!['master','buy','class','church'].includes(product))return;
+const churchDashboard=product==='church'&&document.documentElement.dataset.boltChurchDashboard!==undefined;
 const surface=master?'master':family?'family':member?'member':product==='buy'&&path.endsWith('/cliente')?'consumer':'admin',slug=product==='buy'?(window.BOLT_ROUTE_TENANT||q.get('tenant')||'salgaditos'):q.get('slug');
 const shopDock=surface==='consumer'?document.querySelector('.delivery-shop .bottomnav'):null;
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -52,7 +53,7 @@ function setup(){
   const text=login?'Precisa de ajuda? Fale com o suporte':'Suporte';if(help.textContent!==text)help.textContent=text;
   const parent=host||document.body;if(help.parentElement!==parent)parent.append(help);
   const waiting=family&&!document.querySelector('.shell')&&!host||member&&!document.querySelector('.member-shell')&&!host;
-  help.hidden=locked&&!host||waiting||(product==='class'&&(family||surface==='admin')&&!login);
+  help.hidden=locked&&!host||waiting||(!login&&(churchDashboard||(product==='class'&&(family||surface==='admin'))));
   const universal=document.querySelector('.bolt-universal-assistant');if(universal)universal.hidden=login||waiting;
   if(login)return;
   const anchor=document.querySelector('.assistant-fab, #mascotWidget, .bolt-universal-assistant');
