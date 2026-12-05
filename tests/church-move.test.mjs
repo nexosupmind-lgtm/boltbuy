@@ -1,0 +1,68 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { onRequest } from '../server/church-move.js';
+
+const env = { SUPABASE_URL: 'https://move-test.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'test' };
+const endpoint = 'https://bolt.test/api/church-move?slug=pibinhumas';
+
+test('Move access is restricted by church and group, and partial quantities reconcile', async t => {
+ let saved = { revision: 0, payload: { groups: [], items: [], history: [] } };
+ let stale = false;
+ let createCount = 0;
+ t.mock.method(globalThis, 'fetch', async (address, options) => {
+  const url = new URL(address);
+  const table = url.pathname.split('/').at(-1);
+  if (table === 'user') return Response.json({ id: options.headers.authorization.slice(7), email: 'test@example.test' });
+  if (table === 'bolt_commercial_clients') return Response.json([{ id: 'church-id', name: 'PIB', status: 'active' }]);
+  if (table === 'bolt_commercial_memberships') {
+   return Response.json(url.searchParams.get('user_id') === 'eq.owner' ? [{ role: 'owner' }] : []);
+  }
+  if (table === 'users') {
+   createCount++;
+   return Response.json({ id: 'leader' });
+  }
+  if (table === 'bolt_church_move_account') return Response.json('leader');
+  assert.equal(table, 'bolt_church_moves');
+  if (options.method !== 'PATCH') return Response.json([saved]);
+  if (stale) return Response.json([]);
+  assert.equal(url.searchParams.get('revision'), 'eq.' + saved.revision);
+  saved = JSON.parse(options.body);
+  return Response.json([saved]);
+ });
+ async function call(user, body, url = endpoint) {
+  const request = new Request(url, { headers: { authorization: 'Bearer ' + user },
+   ...(body ? { method: 'POST', body: JSON.stringify(body) } : {}) });
+  const result = await onRequest({ request, env });
+  return { status: result.status, body: await result.json() };
+ }
+ assert.equal((await call('owner', null, endpoint.replace('pibinhumas','other'))).status,404);
+ assert.equal((await call('leader')).status,403);
+ const first = await call('owner',{ action:'group', name:'Cozinha', responsible:'Ana', people:'Equipe' });
+ const groupId = first.body.groups[0].id;
+ const second = await call('owner',{ action:'group', name:'Som', responsible:'Paulo' });
+ await call('owner',{ action:'item', groupId:second.body.groups[1].id, name:'Mesa de som', origin:'Templo', quantity:1 });
+ const item = await call('owner',{ action:'item', groupId, name:'Cadeiras', origin:'Cozinha', quantity:10 });
+ const itemId = item.body.items[1].id;
+ assert.equal((await call('owner',{ action:'access', groupId, email:'leader@example.test', password:'temporary-1234' })).status,200);
+ assert.equal(createCount,1);
+ const access = await call('leader');
+ assert.equal(access.body.items.length,1);
+ assert.equal(access.body.groups[0].loginEmail,undefined);
+ assert.equal((await call('leader',{ action:'group', name:'Outro', responsible:'Ana' })).status,403);
+ assert.equal((await call('leader',{ action:'send', itemId:item.body.items[0].id, quantity:1, operationId:crypto.randomUUID() })).status,404);
+ const send = { action:'send', itemId, quantity:6, operationId:crypto.randomUUID() };
+ assert.equal((await call('leader',send)).body.items[0].sent,6);
+ assert.equal((await call('leader',send)).body.items[0].sent,6);
+ assert.equal((await call('leader',{ action:'receive', itemId, quantity:7, operationId:crypto.randomUUID() })).status,409);
+ stale = true;
+ assert.equal((await call('leader',{ action:'receive', itemId, quantity:2, operationId:crypto.randomUUID() })).status,409);
+ stale = false;
+ const arrived = await call('leader',{ action:'receive', itemId, quantity:2, operationId:crypto.randomUUID() });
+ assert.equal(arrived.body.items[0].received,2);
+ assert.equal(arrived.body.history.length,2);
+ assert.equal((await call('owner',{ action:'revoke', groupId })).status,200);
+ assert.equal((await call('leader')).status,403);
+ assert.equal((await call('owner',{ action:'access', groupId, email:'leader@example.test', existing:true })).status,200);
+ assert.equal(createCount,1);
+ assert.equal((await call('leader')).body.items[0].sent,6);
+});

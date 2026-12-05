@@ -1,0 +1,60 @@
+:root {
+ color-scheme: dark;
+ font: 15px/1.5 system-ui, sans-serif;
+ background: #101b18;
+ color: #f2f8f3;
+}
+* { box-sizing: border-box }
+body { margin: 0; background: radial-gradient(ellipse at top left,#263f31,transparent 44%) }
+.move-shell { width: min(1180px,100%); margin: auto; padding: clamp(16px,4vw,45px) }
+h1,h2,h3,p { margin: 0 }
+h1 { font-size: clamp(28px,5vw,46px); letter-spacing: -.045em; line-height: 1.1 }
+h2 { font-size: 20px }
+p,small { color: #bbcfc2 }
+header, .move-bar, .move-actions { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap }
+header { margin-bottom: 22px }
+header p { margin-top: 6px }
+.move-actions { justify-content: flex-start }
+button,a.move-button {
+ border: 1px solid #466355; border-radius: 10px; padding: 9px 13px;
+ background: #223b2f; color: inherit; font: inherit; font-weight: 650; cursor: pointer; text-decoration: none;
+}
+button:hover,a.move-button:hover { background: #315443 }
+button:disabled { opacity: .45; cursor: default }
+.move-primary { color: #132319; background: #c6e99e; border-color: #c6e99e }
+.move-primary:hover { background: #dcf6be }
+.move-panel {
+ border: 1px solid #3b5547; border-radius: 18px; padding: clamp(13px,3vw,20px);
+ margin: 12px 0; background: #183027;
+}
+.move-login { max-width: 420px; margin: 8vh auto }
+.move-metrics { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); gap: 8px }
+.move-metrics div { border-radius: 12px; background: #1b3429; border: 1px solid #3b5547; padding: 11px }
+.move-metrics strong { display: block; font-size: 23px }
+.move-progress { display: grid; gap: 7px; margin: 14px 0 }
+progress { width: 100%; height: 10px; accent-color: #c6e99e }
+.move-group { display: grid; gap: 12px }
+.move-group p { white-space: pre-line; overflow-wrap: anywhere }
+.move-items { display: grid; gap: 8px }
+.move-item { display: grid; gap: 9px; border-top: 1px solid #3b5547; padding-top: 12px }
+.move-item h3 { overflow-wrap: anywhere }
+.move-states { display: flex; flex-wrap: wrap; gap: 5px 13px; font-size: 13px }
+.move-states strong { color: #d7efb8 }
+label { display: grid; gap: 5px }
+input,select,textarea {
+ width: 100%; min-width: 0; padding: 9px; border: 1px solid #516f60; border-radius: 8px;
+ background: #12241d; color: inherit; font: inherit;
+}
+form { display: grid; gap: 13px; margin-top: 13px }
+dialog {
+ width: min(510px,calc(100vw - 24px)); max-height: 90dvh; overflow: auto;
+ border: 1px solid #516f60; border-radius: 16px; background: #193329; color: inherit; padding: 19px;
+}
+dialog::backdrop { background: #0b1512c9; backdrop-filter: blur(4px) }
+.move-history { max-height: 320px; overflow: auto }
+.move-history li { margin-bottom: 8px; overflow-wrap: anywhere }
+.move-status:not(:empty) { margin: 10px 0; color: #ffe3a7 }
+@media(max-width: 550px) {
+ .move-metrics { grid-template-columns: repeat(2,minmax(0,1fr)) }
+ button,a.move-button { padding: 10px }
+}
