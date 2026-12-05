@@ -276,3 +276,8 @@ dialog::backdrop { background:#10221eb0; backdrop-filter:blur(4px) }
 }
 .move-shell:has(.move-side) { grid-template-columns:minmax(0,1fr) }
 .move-side nav { min-width:0 }
+.move-item-options { display:flex; flex-wrap:wrap; gap:4px; grid-column:1/-1 }
+button.move-remove { color:#9b2b32 }
+button.move-remove:hover { background:#fceded; border-color:#e2b7ba }
+button.move-danger { color:#fff; background:#a62f38; border-color:#a62f38 }
+button.move-danger:hover { background:#8a232d; border-color:#8a232d }

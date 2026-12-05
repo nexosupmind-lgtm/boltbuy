@@ -89,4 +89,20 @@ test('Move access is restricted by church and group, and partial quantities reco
  assert.equal(created.body.history[0].by,'test@example.test');
  assert.equal((await call('leader',register,ownLink)).body.items.length,2);
 
+ const remove = {action:'remove', itemId:created.body.items[1].id, note:'Cadastro duplicado', operationId:crypto.randomUUID()};
+ assert.equal((await call('leader',{...remove,itemId:item.body.items[0].id},ownLink)).status,404);
+ assert.equal((await call('leader',{...remove,itemId},ownLink)).status,403);
+ assert.equal((await call('leader',{...remove,note:''},ownLink)).status,400);
+ const removed = await call('leader',remove,ownLink);
+ assert.equal(removed.status,200);
+ assert.deepEqual(removed.body.items.map(entry=>entry.id),[itemId]);
+ assert.equal(removed.body.history[0].itemName,'Caixas');
+ assert.equal(removed.body.history[0].note,'Cadastro duplicado');
+ assert.equal((await call('leader',remove,ownLink)).body.history.length,removed.body.history.length);
+ assert.equal((await call('leader',{...send,itemId:remove.itemId},ownLink)).status,404);
+ const adminRemoval = await call('owner',{...remove,itemId,operationId:crypto.randomUUID()});
+ assert.equal(adminRemoval.status,200);
+ assert(!adminRemoval.body.items.some(entry=>entry.id===itemId));
+ assert(adminRemoval.body.history.some(entry=>entry.itemId===itemId && entry.action==='receive'));
+
 });

@@ -50,12 +50,14 @@ export async function onRequest({ request, env }) {
     if (!admin && !allowed.size) fail(403, scope === null ? 'Este login não tem acesso à mudança.' : 'Este login não tem acesso a este grupo.');
     const view = () => {
       const groups = data.groups.filter(group => admin || allowed.has(group.id));
-      const items = data.items.filter(item => admin || allowed.has(item.groupId));
-      const ids = new Set(items.map(item => item.id));
+      const visible = data.items.filter(item => admin || allowed.has(item.groupId));
+      const itemById = new Map(visible.map(item => [item.id, item]));
       return reply(200, {
         church: church.name, admin, canManage: owner,
         groups: groups.map(({ userId, loginEmail, ...group }) => admin ? { ...group, loginEmail } : group),
-        items, history: data.history.filter(event => ids.has(event.itemId))
+        items: visible.filter(item => !item.removed),
+        history: data.history.filter(event => itemById.has(event.itemId))
+          .map(event => ({ ...event, itemName: itemById.get(event.itemId).name }))
       });
     };
     if (request.method === 'GET') return view();
@@ -139,9 +141,18 @@ export async function onRequest({ request, env }) {
         group.userId = account;
         group.loginEmail = email;
       }
-    } else if (input.action === 'inventory' || input.action === 'send' || input.action === 'receive') {
+    } else if (input.action === 'remove') {
       const item = data.items.find(entry => entry.id === input.itemId);
       if (!item || (!admin && !allowed.has(item.groupId))) fail(404, 'Item não encontrado.');
+      if (!uuid.test(input.operationId || '')) fail(400, 'Confirmação inválida.');
+      if (item.removed) return view();
+      if (!admin && item.sent > 0) fail(403, 'Peça à administração para remover um item já movimentado.');
+      if (!clean(input.note, 250)) fail(400, 'Informe o motivo da remoção.');
+      record(item, item.quantity);
+      item.removed = true;
+    } else if (input.action === 'inventory' || input.action === 'send' || input.action === 'receive') {
+      const item = data.items.find(entry => entry.id === input.itemId);
+      if (!item || item.removed || (!admin && !allowed.has(item.groupId))) fail(404, 'Item não encontrado.');
       const operationId = input.operationId;
       if (!uuid.test(operationId || '')) fail(400, 'Registro de movimentação inválido.');
       if (data.history.some(event => event.operationId === operationId && event.itemId === item.id)) return view();
