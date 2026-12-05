@@ -147,3 +147,132 @@ dialog::backdrop { background:#10221eb0; backdrop-filter:blur(4px) }
  .move-lanes > div { padding:7px 5px }
  .move-lanes small,.move-lanes button { font-size:.73rem }
 }
+
+/* Operations dashboard */
+:root { --paper:#eff4f3; --line:#d8e3df; --surface:#fbfdfc; --green:#07553b }
+.move-shell:has(.move-side) { width:min(1650px,100%); padding:14px 20px 26px 254px; gap:16px }
+.move-side {
+ position:fixed; inset:0 auto 0 0; z-index:4; width:232px; padding:22px 14px;
+ display:flex; flex-direction:column; gap:28px; color:#edf9f1;
+ border-radius:0 14px 14px 0;
+ background:linear-gradient(165deg,#062920 28%,#0a3d32 73%,#246351);
+ isolation:isolate;
+}
+.move-side::before {
+ content:""; z-index:-1; position:absolute; inset:55% 0 0; border-radius:inherit;
+ background:linear-gradient(#0a3d32 0%,#0b413ab0 56%,#072d27b0),url("./fachada.jpg") center bottom/cover;
+}
+.move-brand { display:grid; justify-items:center; line-height:1.25 }
+.move-brand span { font-size:39px; line-height:1 }
+.move-brand strong { margin-top:6px; font-size:25px; letter-spacing:-.04em }
+.move-brand small { color:#d1e9de }
+.move-side nav { display:grid; gap:5px }
+.move-side nav button {
+ justify-content:flex-start; gap:13px; color:#ecf9f2; text-align:left; background:transparent;
+ border-color:transparent; font-size:17px; padding:8px 13px; border-radius:9px;
+}
+.move-side nav button span { font-size:.89rem }
+.move-side nav button:hover,.move-side nav button[aria-current] { border-color:#78ad96; background:#38785f9c }
+.move-topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap }
+.move-topbar strong { font-size:1.12rem; display:block }
+.move-topbar small { display:block }
+.move-topbar .move-toolbar button,.move-topbar .move-toolbar a { color:var(--ink); background:var(--surface); border-color:var(--line) }
+.move-topbar .move-toolbar button:hover,.move-topbar .move-toolbar a:hover { background:var(--soft) }
+.move-hero {
+ display:grid; grid-template-columns:minmax(0,1fr); gap:14px; min-height:206px; align-content:center;
+ background:linear-gradient(96deg,#06392c 2%,#0c4b38 56%,#17604a 80%);
+ position:relative; isolation:isolate; padding:22px clamp(17px,3vw,40px);
+}
+.move-hero::after {
+ content:""; position:absolute; inset:0 0 0 auto; width:43%; border-radius:42% 0 0 54%;
+ background:linear-gradient(90deg,#124c3a33,transparent 42%),url("./fachada.jpg") center 49%/cover;
+ border-left:2px solid #9dd8b54a; box-shadow:-13px 0 #80cda41f,-27px 0 #80cda414; z-index:-1;
+}
+.move-hero > div { max-width:55% }
+.move-hero h1 { font-size:clamp(29px,4vw,52px) }
+.move-hero p { font-size:.92rem }
+.move-hero-progress { padding-top:8px; border-top:0 }
+.move-hero-progress strong { color:#b9f3c5 }
+.move-hero-progress span { text-align:right; font-size:.84rem }
+.move-hero-progress progress { height:10px; --fill:#a6ebb1 }
+.move-metrics button {
+ grid-template-columns:44px minmax(0,1fr); grid-template-rows:auto auto; gap:2px 11px;
+ background:linear-gradient(130deg,#e0f5e9,#eff9f3); border-color:#bfdfcf; min-height:88px;
+}
+.move-metrics button:nth-child(2) { background:linear-gradient(130deg,#e2edf7,#f1f7fc); border-color:#cbdcea }
+.move-metrics button:nth-child(3) { background:linear-gradient(130deg,#f7e6cc,#fff7ed); border-color:#ead6ae }
+.move-metrics button:nth-child(4) { background:linear-gradient(130deg,#dcf2e5,#f0faf5); border-color:#bedfce }
+.move-metric-icon {
+ grid-row:1/3; align-self:center; display:grid; place-items:center; width:42px; height:42px;
+ border-radius:11px; font-size:24px; background:#fff9; color:var(--green);
+}
+.move-metrics small { align-self:end; font-weight:650; color:var(--ink) }
+.move-overview { display:grid; grid-template-columns:minmax(0,1.4fr) minmax(0,1fr); gap:14px }
+.move-overview h2 { font-size:21px }
+.move-flow ol { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); list-style:none; padding:0; margin:12px 0 0 }
+.move-flow li { display:grid; justify-items:center; text-align:center; position:relative; gap:3px }
+.move-flow li > div {
+ grid-area:1/1; display:grid; place-items:start center; padding-top:4px; width:64px; height:64px;
+ border-radius:50%; font-size:20px; color:#285c6b; background:#dceff4;
+}
+.move-flow li:nth-child(2) > div { color:#785419; background:#faebcf }
+.move-flow li:nth-child(3) > div { color:#176342; background:#d9f3e2 }
+.move-flow li strong { grid-area:1/1; align-self:end; padding-bottom:6px; font-size:24px; line-height:1 }
+.move-flow li:not(:last-child)::after { content:"⟶"; position:absolute; top:17px; left:calc(100% - 13px); color:#839a8f; font-size:23px }
+.move-checkpoints > div { display:flex; align-items:center; gap:clamp(9px,2vw,22px); margin-top:10px }
+.move-ring {
+ flex:0 0 86px; height:86px; display:grid; place-items:center; border-radius:50%;
+ background:conic-gradient(#3caa6d var(--progress),#e0ebe5 0);
+}
+.move-ring strong { display:grid; width:68px; height:68px; place-items:center; border-radius:50%; background:var(--surface); font-size:22px }
+.move-checkpoints ul { list-style:none; padding:0; margin:0; display:grid; gap:4px; font-size:.8rem }
+.move-checkpoints li span { display:inline-block; width:17px; margin-right:4px; color:#536b61 }
+.move-checkpoints li span.done { color:#117249; font-weight:800 }
+#move-groups { grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start }
+.move-group-title { display:flex; align-items:center; min-width:0; gap:11px }
+.move-group-icon { display:grid; place-items:center; flex:0 0 43px; height:43px; border-radius:10px; color:#effaf4; background:linear-gradient(135deg,#11684e,#063b2d); font-size:23px }
+.move-group-counts { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px }
+.move-group-counts div { display:grid; grid-template-columns:auto 1fr; grid-template-rows:auto auto; gap:0 7px; border-radius:8px; padding:7px; background:#eff4f2 }
+.move-group-counts div:first-child { background:#f9f4e9 }
+.move-group-counts div:last-child { background:#edf7ef }
+.move-group-counts span { grid-row:1/3; align-self:center; color:var(--green); font-size:16px }
+.move-group-counts strong { font-size:17px; line-height:1.15 }
+.move-group-counts small { font-size:.72rem }
+.move-group-progress { grid-template-columns:minmax(0,1fr) auto; gap:4px 8px }
+.move-group-progress small { grid-column:1; grid-row:1 }
+.move-group-progress strong { grid-column:2; grid-row:1 }
+.move-group-progress progress { grid-column:1/-1; grid-row:2 }
+.move-group-footer { justify-content:flex-end; border-top:1px solid var(--line); padding-top:10px }
+.move-group-menu summary { font-size:20px; min-height:33px; padding:2px 9px }
+.move-group-menu summary::after { content:none }
+.move-item-list summary { cursor:pointer; font-weight:650 }
+.move-item-list summary small { margin-left:6px }
+.move-item-list[open] .move-items { margin-top:7px }
+.move-group .move-item { grid-template-columns:minmax(0,1fr) auto }
+.move-group .move-lanes { grid-column:1/-1; grid-row:2 }
+@media(max-width:1150px) {
+ .move-shell:has(.move-side) { padding-left:204px }
+ .move-side { width:186px }
+ .move-metrics button { grid-template-columns:32px minmax(0,1fr); padding:9px; gap:1px 7px }
+ .move-metric-icon { width:32px;height:32px;font-size:19px }
+}
+@media(max-width:900px) {
+ .move-shell:has(.move-side) { padding:12px 14px 20px }
+ .move-side { position:static; width:100%; padding:10px 12px; border-radius:10px; gap:6px }
+ .move-brand,.move-side::before { display:none }
+ .move-side nav { display:flex; overflow:auto; gap:4px }
+ .move-side nav button { flex:none; padding:6px 9px; gap:5px; min-height:34px }
+}
+@media(max-width:625px) {
+ .move-shell:has(.move-side) { gap:11px }
+ .move-overview,#move-groups { grid-template-columns:1fr }
+ .move-hero { min-height:0; padding:17px 13px }
+ .move-hero::after { width:52%; opacity:.24; border:0; box-shadow:none }
+ .move-hero > div { max-width:100% }
+ .move-hero-progress { grid-template-columns:1fr auto }
+ .move-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+ .move-metrics button { min-height:65px }
+ .move-flow li:not(:last-child)::after { left:calc(100% - 10px) }
+}
+.move-shell:has(.move-side) { grid-template-columns:minmax(0,1fr) }
+.move-side nav { min-width:0 }
