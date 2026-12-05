@@ -91,7 +91,7 @@
     <div><h3>${escape(item.name)}</h3><small>${escape(item.origin)} · ${item.quantity} no inventário</small></div>
     <span class="move-pill ${complete ? 'move-complete' : ''}">${label}</span>
    </div>
-   <div class="move-lanes">
+   <div class="move-lanes" aria-label="Quantidades por etapa">
     <div><small>Na origem</small><strong>${origin}</strong>${origin ? `<button data-action="send" data-id="${item.id}">Dar saída</button>` : ''}</div>
     <div><small>Em transporte</small><strong>${transit}</strong>${transit ? `<button class="move-primary" data-action="receive" data-id="${item.id}">Dar chegada</button>` : ''}</div>
     <div><small>No destino</small><strong>${item.received}</strong><small>${complete ? 'Total conferido' : `Faltam chegar ${balances.pending(item)}`}</small></div>
@@ -135,23 +135,27 @@
   const items = new Map(state.items.map(item => [item.id,item]));
   root.innerHTML = `<header class="move-hero">
    <div><span class="move-eyebrow">${groupLink !== null ? 'Controle da mudança' : escape(state.church)}</span><h1>${escape(heading)}</h1><p>${state.admin ? 'Acompanhe o inventário, as saídas e a conferência no destino.' : 'Cadastre o inventário do grupo, dê saída aos itens e confira a chegada.'}</p></div>
-   <div class="move-actions">
+   <div class="move-actions move-toolbar">
     ${state.canManage ? `<a class="move-button" href="${state.admin ? panel : '/Boltchurch/mudanca.html'}">${state.admin ? 'Painel da igreja' : 'Visão geral'}</a>` : ''}
     <button data-action="refresh">Atualizar</button><button data-action="logout">Sair</button>
+   </div>
+   <div class="move-progress move-hero-progress">
+    <span><strong>${arrived.toLocaleString('pt-BR')}</strong> de ${total.toLocaleString('pt-BR')} unidades no destino</span>
+    <strong>${total ? Math.round(arrived/total*100) : 0}%</strong>
+    <progress aria-label="Recebimento" value="${arrived}" max="${total || 1}"></progress>
    </div>
   </header>
   <div class="move-metrics" aria-label="Quantidades por etapa">
    <button data-stage=""><small>Inventário total</small><strong>${total}</strong></button><button data-stage="origin"><small>Na igreja antiga</small><strong>${origin}</strong></button>
    <button data-stage="transit"><small>Em transporte</small><strong>${transit}</strong></button><button data-stage="received"><small>Na nova igreja</small><strong>${arrived}</strong></button>
   </div>
-  <div class="move-progress"><small>${arrived} de ${total} unidades recebidas no destino</small><progress aria-label="Recebimento" value="${arrived}" max="${total || 1}"></progress></div>
-  <section class="move-panel">
-   <div class="move-bar"><h2>Grupos e inventário</h2>
+  <section class="move-panel move-inventory">
+   <div class="move-bar"><h2>${state.admin ? 'Grupos e inventário' : 'Inventário do grupo'}</h2>
     <div class="move-actions">
      ${state.admin ? '<button class="move-primary" data-action="group">Criar grupo</button>' : ''}
     </div>
    </div>
-   <div class="move-actions" style="margin-top:12px">
+   <div class="move-filters">
     ${state.groups.length > 1 ? `<label>Grupo<select id="move-filter"><option value="">Todos os grupos</option>${state.groups.map(group => `<option value="${group.id}">${escape(group.name)}</option>`).join('')}</select></label>` : ''}
     <label>Etapa<select id="move-stage"><option value="">Todas as etapas</option><option value="origin">Na igreja antiga</option><option value="transit">Em transporte</option><option value="received">Na nova igreja</option><option value="pending">Falta chegar</option><option value="complete">Conferido</option></select></label>
     <label>Buscar item ou local<input type="search" id="move-search" value="${escape(search)}"></label>
