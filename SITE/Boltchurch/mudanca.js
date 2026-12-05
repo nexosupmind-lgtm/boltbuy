@@ -1,6 +1,7 @@
 (() => {
  'use strict';
  const slug = 'pibinhumas';
+ const groupLink = new URLSearchParams(location.search).get('grupo');
  const root = document.querySelector('#move');
  const dialog = document.querySelector('#move-dialog');
  const client = window.BOLT_WORKSPACE.client();
@@ -14,6 +15,8 @@
  });
  let state;
  let selected = '';
+ let stage = '';
+ let historyOpen = false;
  let search = '';
  let saving = false;
  dialog.addEventListener('cancel', event => { if (saving) event.preventDefault(); });
@@ -21,7 +24,9 @@
  async function api(data) {
   const session = (await client.auth.getSession()).data?.session;
   if (!session) throw Object.assign(Error('Entre para acessar a mudança.'), { status: 401 });
-  const response = await fetch('/api/church-move?slug=' + slug, {
+  const query = new URLSearchParams({ slug });
+  if (groupLink !== null) query.set('group', groupLink);
+  const response = await fetch('/api/church-move?' + query, {
    method: data ? 'POST' : 'GET',
    headers: { authorization: 'Bearer ' + session.access_token, 'content-type': 'application/json' },
    ...(data ? { body: JSON.stringify(data) } : {})
@@ -33,6 +38,7 @@
  function login(message) {
   root.innerHTML = `<section class="move-panel move-login">
    <h1>Controle da mudança</h1>
+   <p>${groupLink === null ? 'Entre com sua conta da igreja.' : 'Entre com a conta vinculada a este grupo.'}</p>
    <p class="move-status" role="status">${escape(message)}</p>
    <form id="move-login">
     <label>E-mail<input type="email" name="email" autocomplete="username" required></label>
@@ -57,81 +63,108 @@
  async function load() {
   try { state = await api(); render(); }
   catch (error) {
-   if ([401,403].includes(error.status)) login(error.message);
+   if ([401,403].includes(error.status)) { state = null; if (dialog.open) dialog.close(); login(error.message); }
    else if (state) root.querySelector('.move-status').textContent = error.message;
    else root.innerHTML = `<p role="alert">${escape(error.message)}</p><button onclick="location.reload()">Tentar novamente</button>`;
   } finally { root.removeAttribute('aria-busy'); }
+ }
+ const balances = {
+  origin: item => item.quantity - item.sent,
+  transit: item => item.sent - item.received,
+  pending: item => item.quantity - item.received,
+  complete: item => item.received === item.quantity
+ };
+ function summary(items) {
+  return items.reduce((total,item) => ({
+   total:total.total+item.quantity, origin:total.origin+balances.origin(item),
+   transit:total.transit+balances.transit(item), received:total.received+item.received
+  }), { total:0, origin:0, transit:0, received:0 });
  }
  function itemView(item) {
   const origin = item.quantity - item.sent;
   const transit = item.sent - item.received;
   return `<article class="move-item">
-   <div class="move-bar"><div><h3>${escape(item.name)}</h3><small>Origem: ${escape(item.origin)}</small></div>
+   <div class="move-bar"><div><h3>${escape(item.name)}</h3><small>${escape(item.origin)} · ${item.quantity} unidades</small></div>
    <div class="move-actions">
     <button data-action="send" data-id="${item.id}" ${origin ? '' : 'disabled'}>Registrar saída</button>
-    <button data-action="receive" data-id="${item.id}" ${transit ? '' : 'disabled'}>Confirmar chegada</button>
+    <button class="move-primary" data-action="receive" data-id="${item.id}" ${transit ? '' : 'disabled'}>Confirmar chegada</button>
     ${state.admin ? `<button data-action="inventory" data-id="${item.id}">Ajustar total</button>` : ''}
    </div></div>
-   <div class="move-states"><span>Total <strong>${item.quantity}</strong></span><span>Na origem <strong>${origin}</strong></span>
-    <span>Em transporte <strong>${transit}</strong></span><span>No destino <strong>${item.received}</strong></span></div>
+   <div class="move-states"><span>Na origem <strong>${origin}</strong></span>
+    <span>Em transporte <strong>${transit}</strong></span><span>No destino <strong>${item.received}</strong></span>
+    ${balances.complete(item) ? '<span class="move-complete">Conferido</span>' : `<span>Faltam chegar <strong>${balances.pending(item)}</strong></span>`}</div>
   </article>`;
  }
  function groups() {
   const query = search.trim().toLocaleLowerCase('pt-BR');
   const filtered = state.groups.filter(group => !selected || group.id === selected);
   root.querySelector('#move-groups').innerHTML = filtered.map(group => {
-   const items = state.items.filter(item => item.groupId === group.id && (item.name+' '+item.origin).toLocaleLowerCase('pt-BR').includes(query));
+   const assigned = state.items.filter(item => item.groupId === group.id);
+   const counts = summary(assigned);
+   const items = assigned.filter(item => (!stage || balances[stage](item))
+    && (item.name+' '+item.origin).toLocaleLowerCase('pt-BR').includes(query));
    return `<section class="move-panel move-group">
     <div class="move-bar">
-     <div><h2>${escape(group.name)}</h2><p>Responsável: ${escape(group.responsible)}</p></div>
+     <div><h2>${escape(group.name)}</h2><p>Responsável: <strong>${escape(group.responsible)}</strong></p></div>
      ${state.admin ? `<div class="move-actions">
       <button data-action="group" data-id="${group.id}">Editar grupo</button>
-      <button data-action="item" data-id="${group.id}">Cadastrar item</button>
-      <button data-action="access" data-id="${group.id}">Acesso do responsável</button>
+      <button class="move-primary" data-action="item" data-id="${group.id}">Novo item</button>
+      <button data-action="access" data-id="${group.id}">Gerenciar acesso</button>
+      ${group.loginEmail ? `<button data-action="copy" data-id="${group.id}">Copiar link do grupo</button>` : ''}
      </div>` : ''}
     </div>
     ${group.people ? `<p>Equipe: ${escape(group.people)}</p>` : ''}
     ${state.admin && group.loginEmail ? `<small>Login vinculado: ${escape(group.loginEmail)}</small>` : ''}
-    <div class="move-items">${items.map(itemView).join('') || '<p>Nenhum item nesta lista.</p>'}</div>
+    <div class="move-progress move-group-progress">
+     <small>${counts.received} de ${counts.total} unidades recebidas</small>
+     <progress aria-label="Recebimento do grupo" value="${counts.received}" max="${counts.total || 1}"></progress>
+    </div>
+    <div class="move-items">${items.map(itemView).join('') || (assigned.length ? '<p>Nenhum item corresponde aos filtros.</p>' : '<p>Este grupo ainda não tem itens cadastrados.</p>')}</div>
    </section>`;
   }).join('') || '<p>Nenhum grupo cadastrado.</p>';
  }
  function render() {
-  const total = state.items.reduce((sum,item) => sum + item.quantity, 0);
-  const sent = state.items.reduce((sum,item) => sum + item.sent, 0);
-  const arrived = state.items.reduce((sum,item) => sum + item.received, 0);
+  const { total, origin, transit, received: arrived } = summary(state.items);
+  const heading = groupLink !== null ? state.groups[0]?.name || 'Controle da mudança' : 'Controle da mudança';
   const items = new Map(state.items.map(item => [item.id,item]));
-  root.innerHTML = `<header>
-   <div><h1>Controle da mudança</h1><p>${escape(state.church)}</p></div>
+  root.innerHTML = `<header class="move-hero">
+   <div><span class="move-eyebrow">${groupLink !== null ? 'Controle da mudança' : escape(state.church)}</span><h1>${escape(heading)}</h1><p>${state.admin ? 'Acompanhe o inventário, as saídas e a conferência no destino.' : 'Registre a saída e confirme a chegada dos itens do grupo.'}</p></div>
    <div class="move-actions">
-    ${state.admin ? `<a class="move-button" href="${panel}">Painel da igreja</a>` : ''}
+    ${state.canManage ? `<a class="move-button" href="${state.admin ? panel : '/Boltchurch/mudanca.html'}">${state.admin ? 'Painel da igreja' : 'Visão geral'}</a>` : ''}
     <button data-action="refresh">Atualizar</button><button data-action="logout">Sair</button>
    </div>
   </header>
   <div class="move-metrics" aria-label="Quantidades por etapa">
-   <div><small>Total</small><strong>${total}</strong></div><div><small>Na origem</small><strong>${total-sent}</strong></div>
-   <div><small>Em transporte</small><strong>${sent-arrived}</strong></div><div><small>No destino</small><strong>${arrived}</strong></div>
+   <div><small>Inventário total</small><strong>${total}</strong></div><div><small>Na igreja antiga</small><strong>${origin}</strong></div>
+   <div><small>Em transporte</small><strong>${transit}</strong></div><div><small>Na nova igreja</small><strong>${arrived}</strong></div>
   </div>
   <div class="move-progress"><small>${arrived} de ${total} unidades recebidas no destino</small><progress aria-label="Recebimento" value="${arrived}" max="${total || 1}"></progress></div>
   <section class="move-panel">
    <div class="move-bar"><h2>Grupos e inventário</h2>
     <div class="move-actions">
      ${state.admin ? '<button class="move-primary" data-action="group">Criar grupo</button>' : ''}
-     ${state.admin ? '<button data-action="copy">Copiar link dos responsáveis</button>' : ''}
     </div>
    </div>
    <div class="move-actions" style="margin-top:12px">
-    <label>Grupo<select id="move-filter"><option value="">Todos os grupos</option>${state.groups.map(group => `<option value="${group.id}">${escape(group.name)}</option>`).join('')}</select></label>
+    ${state.groups.length > 1 ? `<label>Grupo<select id="move-filter"><option value="">Todos os grupos</option>${state.groups.map(group => `<option value="${group.id}">${escape(group.name)}</option>`).join('')}</select></label>` : ''}
+    <label>Etapa<select id="move-stage"><option value="">Todas as etapas</option><option value="origin">Na igreja antiga</option><option value="transit">Em transporte</option><option value="pending">Falta chegar</option><option value="complete">Conferido</option></select></label>
     <label>Buscar item ou local<input type="search" id="move-search" value="${escape(search)}"></label>
    </div>
    <p class="move-status" role="status"></p>
   </section>
   <div id="move-groups"></div>
-  <section class="move-panel"><h2>Histórico de conferência</h2>
+  <details class="move-panel move-log" ${historyOpen ? 'open' : ''}><summary>Histórico de conferência <small>${state.history.length} registros</small></summary>
    ${state.history.length ? `<ol class="move-history">${state.history.map(event => `<li><strong>${escape(items.get(event.itemId)?.name)}</strong> · ${actions[event.action]}: ${event.quantity}<br><small>${time.format(new Date(event.at))} · ${escape(event.by)}${event.note ? ' · '+escape(event.note) : ''}</small></li>`).join('')}</ol>` : '<p>Nenhuma movimentação registrada.</p>'}
-  </section>`;
-  root.querySelector('#move-filter').value = selected;
-  root.querySelector('#move-filter').onchange = event => { selected = event.target.value; groups(); };
+  </details>`;
+  const filter = root.querySelector('#move-filter');
+  if (filter) {
+   filter.value = selected;
+   filter.onchange = event => { selected = event.target.value; groups(); };
+  } else selected = '';
+  const stageFilter = root.querySelector('#move-stage');
+  stageFilter.value = stage;
+  stageFilter.onchange = event => { stage = event.target.value; groups(); };
+  root.querySelector('.move-log').ontoggle = event => { historyOpen = event.currentTarget.open; };
   root.querySelector('#move-search').oninput = event => { search = event.target.value; groups(); };
   groups();
  }
@@ -202,9 +235,16 @@
   if (action === 'refresh') await load();
   else if (action === 'logout') { await client.auth.signOut(); state = null; login('Sessão encerrada.'); }
   else if (action === 'copy') {
-   const link = location.origin + '/Boltchurch/mudanca.html';
-   try { await navigator.clipboard.writeText(link); root.querySelector('.move-status').textContent = 'Link copiado.'; }
-   catch { root.querySelector('.move-status').textContent = link; }
+   const link = location.origin + '/Boltchurch/mudanca.html?' + new URLSearchParams({ grupo:id });
+   try { await navigator.clipboard.writeText(link); button.textContent = 'Link copiado'; }
+   catch {
+    dialog.innerHTML = '<h2>Link do grupo</h2><label>Copie o endereço<input readonly></label><button type="button">Fechar</button>';
+    const field = dialog.querySelector('input');
+    field.value = link;
+    dialog.querySelector('button').onclick = () => dialog.close();
+    dialog.showModal();
+    field.select();
+   }
   } else openForm(action,id);
  });
  void load();
