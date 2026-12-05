@@ -40,8 +40,8 @@ test('Move access is restricted by church and group, and partial quantities reco
  const first = await call('owner',{ action:'group', name:'Cozinha', responsible:'Ana', people:'Equipe' });
  const groupId = first.body.groups[0].id;
  const second = await call('owner',{ action:'group', name:'Som', responsible:'Paulo' });
- await call('owner',{ action:'item', groupId:second.body.groups[1].id, name:'Mesa de som', origin:'Templo', quantity:1 });
- const item = await call('owner',{ action:'item', groupId, name:'Cadeiras', origin:'Cozinha', quantity:10 });
+ await call('owner',{ action:'item', groupId:second.body.groups[1].id, name:'Mesa de som', origin:'Templo', quantity:1, operationId:crypto.randomUUID() });
+ const item = await call('owner',{ action:'item', groupId, name:'Cadeiras', origin:'Cozinha', quantity:10, operationId:crypto.randomUUID() });
  const itemId = item.body.items[1].id;
  assert.equal((await call('owner',{ action:'access', groupId, email:'leader@example.test', password:'temporary-1234' })).status,200);
  assert.equal(createCount,1);
@@ -59,7 +59,7 @@ test('Move access is restricted by church and group, and partial quantities reco
  stale = false;
  const arrived = await call('leader',{ action:'receive', itemId, quantity:2, operationId:crypto.randomUUID() });
  assert.equal(arrived.body.items[0].received,2);
- assert.equal(arrived.body.history.length,2);
+ assert.equal(arrived.body.history.length,3);
  assert.equal((await call('owner',{ action:'revoke', groupId })).status,200);
  assert.equal((await call('leader')).status,403);
  assert.equal((await call('owner',{ action:'access', groupId, email:'leader@example.test', existing:true })).status,200);
@@ -80,5 +80,13 @@ test('Move access is restricted by church and group, and partial quantities reco
  assert.equal((await call('owner',null,ownLink)).body.admin,false);
  assert.equal((await call('owner',null,ownLink)).body.canManage,true);
  assert.equal((await call('owner',{ action:'revoke', groupId },ownLink)).status,403);
+ const register = { action:'item', groupId, name:'Caixas', origin:'Cozinha', quantity:3, operationId:crypto.randomUUID() };
+ assert.equal((await call('leader',{ ...register, groupId:otherId },ownLink)).status,404);
+ const created = await call('leader',register,ownLink);
+ assert.equal(created.status,200);
+ assert.equal(created.body.items[1].quantity,3);
+ assert.equal(created.body.history[0].action,'item');
+ assert.equal(created.body.history[0].by,'test@example.test');
+ assert.equal((await call('leader',register,ownLink)).body.items.length,2);
 
 });

@@ -9,7 +9,7 @@
  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
  }[char]));
- const actions = { send: 'Saída da igreja', receive: 'Chegada ao destino', inventory: 'Ajuste do inventário' };
+ const actions = { item: 'Cadastro no inventário', send: 'Saída da igreja', receive: 'Chegada ao destino', inventory: 'Ajuste do inventário' };
  const time = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
  });
@@ -72,6 +72,7 @@
   origin: item => item.quantity - item.sent,
   transit: item => item.sent - item.received,
   pending: item => item.quantity - item.received,
+  received: item => item.received,
   complete: item => item.received === item.quantity
  };
  function summary(items) {
@@ -83,16 +84,19 @@
  function itemView(item) {
   const origin = item.quantity - item.sent;
   const transit = item.sent - item.received;
+  const complete = balances.complete(item);
+  const label = complete ? 'Conferido' : transit ? 'Em transporte' : item.received ? 'Recebido em parte' : 'Aguardando saída';
   return `<article class="move-item">
-   <div class="move-bar"><div><h3>${escape(item.name)}</h3><small>${escape(item.origin)} · ${item.quantity} unidades</small></div>
-   <div class="move-actions">
-    <button data-action="send" data-id="${item.id}" ${origin ? '' : 'disabled'}>Registrar saída</button>
-    <button class="move-primary" data-action="receive" data-id="${item.id}" ${transit ? '' : 'disabled'}>Confirmar chegada</button>
-    ${state.admin ? `<button data-action="inventory" data-id="${item.id}">Ajustar total</button>` : ''}
-   </div></div>
-   <div class="move-states"><span>Na origem <strong>${origin}</strong></span>
-    <span>Em transporte <strong>${transit}</strong></span><span>No destino <strong>${item.received}</strong></span>
-    ${balances.complete(item) ? '<span class="move-complete">Conferido</span>' : `<span>Faltam chegar <strong>${balances.pending(item)}</strong></span>`}</div>
+   <div class="move-item-heading">
+    <div><h3>${escape(item.name)}</h3><small>${escape(item.origin)} · ${item.quantity} no inventário</small></div>
+    <span class="move-pill ${complete ? 'move-complete' : ''}">${label}</span>
+   </div>
+   <div class="move-lanes">
+    <div><small>Na origem</small><strong>${origin}</strong>${origin ? `<button data-action="send" data-id="${item.id}">Dar saída</button>` : ''}</div>
+    <div><small>Em transporte</small><strong>${transit}</strong>${transit ? `<button class="move-primary" data-action="receive" data-id="${item.id}">Dar chegada</button>` : ''}</div>
+    <div><small>No destino</small><strong>${item.received}</strong><small>${complete ? 'Total conferido' : `Faltam chegar ${balances.pending(item)}`}</small></div>
+   </div>
+   ${state.admin ? `<button class="move-text-button" data-action="inventory" data-id="${item.id}">Ajustar inventário</button>` : ''}
   </article>`;
  }
  function groups() {
@@ -106,12 +110,14 @@
    return `<section class="move-panel move-group">
     <div class="move-bar">
      <div><h2>${escape(group.name)}</h2><p>Responsável: <strong>${escape(group.responsible)}</strong></p></div>
-     ${state.admin ? `<div class="move-actions">
-      <button data-action="group" data-id="${group.id}">Editar grupo</button>
-      <button class="move-primary" data-action="item" data-id="${group.id}">Novo item</button>
-      <button data-action="access" data-id="${group.id}">Gerenciar acesso</button>
-      ${group.loginEmail ? `<button data-action="copy" data-id="${group.id}">Copiar link do grupo</button>` : ''}
-     </div>` : ''}
+     <div class="move-actions">
+      <button class="move-primary" data-action="item" data-id="${group.id}">+ Cadastrar item</button>
+      ${state.admin ? `<details class="move-group-menu"><summary>Configurar grupo</summary><div>
+       <button data-action="group" data-id="${group.id}">Editar equipe</button>
+       <button data-action="access" data-id="${group.id}">Gerenciar acesso</button>
+       ${group.loginEmail ? `<button data-action="copy" data-id="${group.id}">Copiar link do grupo</button>` : ''}
+      </div></details>` : ''}
+     </div>
     </div>
     ${group.people ? `<p>Equipe: ${escape(group.people)}</p>` : ''}
     ${state.admin && group.loginEmail ? `<small>Login vinculado: ${escape(group.loginEmail)}</small>` : ''}
@@ -128,15 +134,15 @@
   const heading = groupLink !== null ? state.groups[0]?.name || 'Controle da mudança' : 'Controle da mudança';
   const items = new Map(state.items.map(item => [item.id,item]));
   root.innerHTML = `<header class="move-hero">
-   <div><span class="move-eyebrow">${groupLink !== null ? 'Controle da mudança' : escape(state.church)}</span><h1>${escape(heading)}</h1><p>${state.admin ? 'Acompanhe o inventário, as saídas e a conferência no destino.' : 'Registre a saída e confirme a chegada dos itens do grupo.'}</p></div>
+   <div><span class="move-eyebrow">${groupLink !== null ? 'Controle da mudança' : escape(state.church)}</span><h1>${escape(heading)}</h1><p>${state.admin ? 'Acompanhe o inventário, as saídas e a conferência no destino.' : 'Cadastre o inventário do grupo, dê saída aos itens e confira a chegada.'}</p></div>
    <div class="move-actions">
     ${state.canManage ? `<a class="move-button" href="${state.admin ? panel : '/Boltchurch/mudanca.html'}">${state.admin ? 'Painel da igreja' : 'Visão geral'}</a>` : ''}
     <button data-action="refresh">Atualizar</button><button data-action="logout">Sair</button>
    </div>
   </header>
   <div class="move-metrics" aria-label="Quantidades por etapa">
-   <div><small>Inventário total</small><strong>${total}</strong></div><div><small>Na igreja antiga</small><strong>${origin}</strong></div>
-   <div><small>Em transporte</small><strong>${transit}</strong></div><div><small>Na nova igreja</small><strong>${arrived}</strong></div>
+   <button data-stage=""><small>Inventário total</small><strong>${total}</strong></button><button data-stage="origin"><small>Na igreja antiga</small><strong>${origin}</strong></button>
+   <button data-stage="transit"><small>Em transporte</small><strong>${transit}</strong></button><button data-stage="received"><small>Na nova igreja</small><strong>${arrived}</strong></button>
   </div>
   <div class="move-progress"><small>${arrived} de ${total} unidades recebidas no destino</small><progress aria-label="Recebimento" value="${arrived}" max="${total || 1}"></progress></div>
   <section class="move-panel">
@@ -147,7 +153,7 @@
    </div>
    <div class="move-actions" style="margin-top:12px">
     ${state.groups.length > 1 ? `<label>Grupo<select id="move-filter"><option value="">Todos os grupos</option>${state.groups.map(group => `<option value="${group.id}">${escape(group.name)}</option>`).join('')}</select></label>` : ''}
-    <label>Etapa<select id="move-stage"><option value="">Todas as etapas</option><option value="origin">Na igreja antiga</option><option value="transit">Em transporte</option><option value="pending">Falta chegar</option><option value="complete">Conferido</option></select></label>
+    <label>Etapa<select id="move-stage"><option value="">Todas as etapas</option><option value="origin">Na igreja antiga</option><option value="transit">Em transporte</option><option value="received">Na nova igreja</option><option value="pending">Falta chegar</option><option value="complete">Conferido</option></select></label>
     <label>Buscar item ou local<input type="search" id="move-search" value="${escape(search)}"></label>
    </div>
    <p class="move-status" role="status"></p>
@@ -162,11 +168,20 @@
    filter.onchange = event => { selected = event.target.value; groups(); };
   } else selected = '';
   const stageFilter = root.querySelector('#move-stage');
-  stageFilter.value = stage;
-  stageFilter.onchange = event => { stage = event.target.value; groups(); };
+  function setStage(value) {
+   stage = stageFilter.value = value;
+   root.querySelectorAll('[data-stage]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.stage === stage));
+   });
+   groups();
+  }
+  stageFilter.onchange = event => setStage(event.target.value);
+  root.querySelectorAll('[data-stage]').forEach(button => {
+   button.onclick = () => setStage(button.dataset.stage);
+  });
   root.querySelector('.move-log').ontoggle = event => { historyOpen = event.currentTarget.open; };
   root.querySelector('#move-search').oninput = event => { search = event.target.value; groups(); };
-  groups();
+  setStage(stage);
  }
  function openForm(action,id) {
   const group = state.groups.find(entry => entry.id === id);
@@ -175,7 +190,7 @@
    group: [group ? 'Editar grupo' : 'Criar grupo', `<label>Nome do grupo<input name="name" required maxlength="100" value="${escape(group?.name)}"></label>
     <label>Responsável<input name="responsible" required maxlength="120" value="${escape(group?.responsible)}"></label>
     <label>Pessoas envolvidas <small>Um nome por linha</small><textarea name="people" rows="4" maxlength="1500">${escape(group?.people)}</textarea></label>`],
-   item: ['Cadastrar item · '+group?.name, '<label>Item<input name="name" required maxlength="120"></label><label>Local na igreja de origem<input name="origin" required maxlength="100"></label><label>Quantidade<input name="quantity" type="number" min="1" max="100000" required></label>'],
+   item: ['Cadastrar item · '+group?.name, '<label>Item<input name="name" required maxlength="120"></label><label>Local na igreja de origem<input name="origin" required maxlength="100"></label><label>Quantidade<input name="quantity" type="number" min="1" max="100000" required></label><label>Observação (opcional)<input name="note" maxlength="250"></label>'],
    access: ['Acesso · '+group?.name, `<label>E-mail<input name="email" type="email" required value="${escape(group?.loginEmail)}"></label>
     <label>Tipo de acesso<select name="mode"><option value="new">Criar login</option><option value="existing">Vincular conta existente</option></select></label>
     <label data-password>Senha provisória<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="72" required></label>
@@ -215,7 +230,7 @@
    const data = Object.fromEntries(new FormData(form));
    const input = { ...data, action, groupId: group?.id, itemId: item?.id, existing: data.mode === 'existing' };
    if (data.quantity) input.quantity = Number(data.quantity);
-   if (item) {
+   if (item || action === 'item') {
     const key = JSON.stringify(input);
     if (movementKey !== key) { movementKey = key; movementId = crypto.randomUUID(); }
     input.operationId = movementId;
