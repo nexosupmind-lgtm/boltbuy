@@ -9,7 +9,7 @@
  const escape = value => String(value ?? '').replace(/[&<>"']/g, char => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
  }[char]));
- const actions = { item: 'Cadastro no inventário', send: 'Saída da igreja', receive: 'Chegada ao destino', inventory: 'Ajuste do inventário' };
+ const actions = { item: 'Cadastro no inventário', send: 'Saída da igreja', receive: 'Chegada ao destino', inventory: 'Ajuste do inventário', remove: 'Removido do inventário' };
  const time = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
  });
@@ -98,7 +98,10 @@
     <div><small>Em transporte</small><strong>${transit}</strong>${transit ? `<button class="move-primary" data-action="receive" data-id="${item.id}">Dar chegada</button>` : ''}</div>
     <div><small>No destino</small><strong>${item.received}</strong><small>${complete ? 'Total conferido' : `Faltam chegar ${balances.pending(item)}`}</small></div>
    </div>
-   ${state.admin ? `<button class="move-text-button" data-action="inventory" data-id="${item.id}">Ajustar inventário</button>` : ''}
+   ${state.admin || !item.sent ? `<div class="move-item-options">
+    ${state.admin ? `<button class="move-text-button" data-action="inventory" data-id="${item.id}">Ajustar inventário</button>` : ''}
+    <button class="move-text-button move-remove" data-action="remove" data-id="${item.id}">Apagar item</button>
+   </div>` : ''}
   </article>`;
  }
  function groups() {
@@ -206,7 +209,7 @@
   </section>
   <div id="move-groups"></div>
   <details id="move-history" class="move-panel move-log" ${historyOpen ? 'open' : ''}><summary>Histórico de conferência <small>${state.history.length} registros</small></summary>
-   ${state.history.length ? `<ol class="move-history">${state.history.map(event => `<li><strong>${escape(items.get(event.itemId)?.name)}</strong> · ${actions[event.action]}: ${event.quantity}<br><small>${time.format(new Date(event.at))} · ${escape(event.by)}${event.note ? ' · '+escape(event.note) : ''}</small></li>`).join('')}</ol>` : '<p>Nenhuma movimentação registrada.</p>'}
+   ${state.history.length ? `<ol class="move-history">${state.history.map(event => `<li><strong>${escape(event.itemName ?? items.get(event.itemId)?.name)}</strong> · ${actions[event.action]}: ${event.quantity}<br><small>${time.format(new Date(event.at))} · ${escape(event.by)}${event.note ? ' · '+escape(event.note) : ''}</small></li>`).join('')}</ol>` : '<p>Nenhuma movimentação registrada.</p>'}
   </details>`;
   const filter = root.querySelector('#move-filter');
   if (filter) {
@@ -254,7 +257,11 @@
     <p>O acesso fica limitado a este grupo. Vincular conta existente preserva a senha atual.</p>`],
    revoke: ['Remover acesso do grupo', '<p>O responsável perderá o acesso a este grupo. A conta poderá continuar usando outros acessos vinculados.</p>']
   };
-  if (item) {
+  if (item && action === 'remove') {
+   config.remove = ['Apagar item · '+item.name, `<p>As ${item.quantity} unidades sairão dos totais do inventário. O registro ficará no histórico.</p>
+    ${item.sent ? `<p>Este item já tem ${item.sent} unidades despachadas e ${item.received} recebidas.</p>` : ''}
+    <label>Motivo da remoção<input name="note" required maxlength="250"></label>`];
+  } else if (item) {
    const max = action === 'send' ? item.quantity-item.sent : action === 'receive' ? item.sent-item.received : 100000;
    const min = action === 'inventory' ? Math.max(1,item.sent) : 1;
    config[action] = [actions[action]+' · '+item.name, `<label>Quantidade<input name="quantity" type="number" min="${min}" max="${max}" required value="${action==='inventory'?item.quantity:''}"></label>
@@ -264,7 +271,7 @@
   if (!entry) return;
   dialog.innerHTML = `<h2>${escape(entry[0])}</h2><form>${entry[1]}<p class="move-status" role="status"></p>
    <div class="move-actions"><button type="button" data-close>Cancelar</button>
-    <button class="move-primary" type="submit">${action==='revoke'?'Remover acesso':'Salvar'}</button>
+    <button class="${action==='remove'?'move-danger':'move-primary'}" type="submit">${action==='remove'?'Apagar item':action==='revoke'?'Remover acesso':'Salvar'}</button>
     ${action==='access' && group.loginEmail ? '<button type="button" data-revoke>Remover acesso</button>' : ''}
    </div></form>`;
   if (!dialog.open) dialog.showModal();
