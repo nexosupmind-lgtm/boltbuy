@@ -14,6 +14,7 @@
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo'
  });
  let state;
+ let viewer = '';
  let selected = '';
  let stage = '';
  let historyOpen = false;
@@ -24,6 +25,7 @@
  async function api(data) {
   const session = (await client.auth.getSession()).data?.session;
   if (!session) throw Object.assign(Error('Entre para acessar a mudança.'), { status: 401 });
+  viewer = session.user?.user_metadata?.full_name || '';
   const query = new URLSearchParams({ slug });
   if (groupLink !== null) query.set('group', groupLink);
   const response = await fetch('/api/church-move?' + query, {
@@ -106,26 +108,35 @@
    const assigned = state.items.filter(item => item.groupId === group.id);
    const counts = summary(assigned);
    const items = assigned.filter(item => (!stage || balances[stage](item))
-    && (item.name+' '+item.origin).toLocaleLowerCase('pt-BR').includes(query));
+    && (group.name+' '+item.name+' '+item.origin).toLocaleLowerCase('pt-BR').includes(query));
+   const percent = counts.total ? Math.round(counts.received/counts.total*100) : 0;
    return `<section class="move-panel move-group">
     <div class="move-bar">
-     <div><h2>${escape(group.name)}</h2><p>Responsável: <strong>${escape(group.responsible)}</strong></p></div>
+     <div class="move-group-title"><span class="move-group-icon" aria-hidden="true">▤</span><div><h2>${escape(group.name)}</h2><p>Responsável: <strong>${escape(group.responsible)}</strong></p></div></div>
      <div class="move-actions">
-      <button class="move-primary" data-action="item" data-id="${group.id}">+ Cadastrar item</button>
-      ${state.admin ? `<details class="move-group-menu"><summary>Configurar grupo</summary><div>
+      ${state.admin ? `<details class="move-group-menu"><summary aria-label="Configurar grupo">⋯</summary><div>
        <button data-action="group" data-id="${group.id}">Editar equipe</button>
        <button data-action="access" data-id="${group.id}">Gerenciar acesso</button>
-       ${group.loginEmail ? `<button data-action="copy" data-id="${group.id}">Copiar link do grupo</button>` : ''}
       </div></details>` : ''}
      </div>
     </div>
     ${group.people ? `<p>Equipe: ${escape(group.people)}</p>` : ''}
     ${state.admin && group.loginEmail ? `<small>Login vinculado: ${escape(group.loginEmail)}</small>` : ''}
+    <div class="move-group-counts">
+     <div><span aria-hidden="true">⌂</span><strong>${counts.origin}</strong><small>Na origem</small></div>
+     <div><span aria-hidden="true">⇥</span><strong>${counts.transit}</strong><small>Em trânsito</small></div>
+     <div><span aria-hidden="true">✓</span><strong>${counts.received}</strong><small>Recebidos</small></div>
+    </div>
     <div class="move-progress move-group-progress">
-     <small>${counts.received} de ${counts.total} unidades recebidas</small>
+     <small>Progresso do grupo</small><strong>${percent}%</strong>
      <progress aria-label="Recebimento do grupo" value="${counts.received}" max="${counts.total || 1}"></progress>
     </div>
-    <div class="move-items">${items.map(itemView).join('') || (assigned.length ? '<p>Nenhum item corresponde aos filtros.</p>' : '<p>Este grupo ainda não tem itens cadastrados.</p>')}</div>
+    ${assigned.length ? `<details class="move-item-list" ${stage || query ? 'open' : ''}><summary>Itens do grupo <small>${items.length} de ${assigned.length}</small></summary>
+     <div class="move-items">${items.map(itemView).join('') || '<p>Nenhum item corresponde aos filtros.</p>'}</div></details>` : ''}
+    <div class="move-actions move-group-footer">
+     ${state.admin && group.loginEmail ? `<button data-action="copy" data-id="${group.id}">Compartilhar acesso</button>` : ''}
+     <button class="move-primary" data-action="item" data-id="${group.id}">+ Cadastrar item</button>
+    </div>
    </section>`;
   }).join('') || '<p>Nenhum grupo cadastrado.</p>';
  }
@@ -133,23 +144,54 @@
   const { total, origin, transit, received: arrived } = summary(state.items);
   const heading = groupLink !== null ? state.groups[0]?.name || 'Controle da mudança' : 'Controle da mudança';
   const items = new Map(state.items.map(item => [item.id,item]));
-  root.innerHTML = `<header class="move-hero">
-   <div><span class="move-eyebrow">${groupLink !== null ? 'Controle da mudança' : escape(state.church)}</span><h1>${escape(heading)}</h1><p>${state.admin ? 'Acompanhe o inventário, as saídas e a conferência no destino.' : 'Cadastre o inventário do grupo, dê saída aos itens e confira a chegada.'}</p></div>
+  const percent = total ? Math.round(arrived/total*100) : 0;
+  const metrics = [
+   ['', 'Inventário total', total, '▦'], ['origin', 'Na igreja antiga', origin, '⌂'],
+   ['transit', 'Em transporte', transit, '⇥'], ['received', 'Na nova igreja', arrived, '✓']
+  ];
+  const checkpoints = [[total > 0,'Inventário registrado'],[transit+arrived > 0,'Saídas registradas'],
+   [arrived > 0,'Conferência no destino'],[total > 0 && arrived === total,'Finalização']];
+  root.innerHTML = `<aside class="move-side">
+   <div class="move-brand"><span aria-hidden="true">♱</span><strong>PIB Inhumas</strong><small>Central de operações</small></div>
+   <nav aria-label="Navegação da mudança">
+    <button data-jump="move-home" data-filter="">⌂ <span>Início</span></button>
+    <button data-jump="move-groups" data-filter="">▤ <span>Grupos</span></button>
+    <button data-jump="move-inventory" data-filter="">▦ <span>Inventário</span></button>
+    <button data-jump="move-inventory" data-filter="transit">⇥ <span>Transporte</span></button>
+    <button data-jump="move-inventory" data-filter="received">✓ <span>Recebimentos</span></button>
+    <button data-jump="move-history">◷ <span>Histórico</span></button>
+   </nav>
+  </aside>
+  <div id="move-home" class="move-topbar">
+   <div><strong>${viewer ? 'Olá, '+escape(viewer.split(/\s+/)[0])+'!' : 'Controle da mudança'}</strong>
+   <small>${state.admin ? 'Administração da mudança' : 'Acesso do responsável'}</small></div>
    <div class="move-actions move-toolbar">
     ${state.canManage ? `<a class="move-button" href="${state.admin ? panel : '/Boltchurch/mudanca.html'}">${state.admin ? 'Painel da igreja' : 'Visão geral'}</a>` : ''}
     <button data-action="refresh">Atualizar</button><button data-action="logout">Sair</button>
    </div>
+  </div>
+  <header class="move-hero">
+   <div><span class="move-eyebrow">${groupLink !== null ? 'Controle da mudança' : escape(state.church)}</span><h1>${escape(heading)}</h1><p>${state.admin ? 'Acompanhe o inventário, as saídas e a conferência no destino.' : 'Cadastre o inventário do grupo, dê saída aos itens e confira a chegada.'}</p></div>
    <div class="move-progress move-hero-progress">
-    <span><strong>${arrived.toLocaleString('pt-BR')}</strong> de ${total.toLocaleString('pt-BR')} unidades no destino</span>
-    <strong>${total ? Math.round(arrived/total*100) : 0}%</strong>
+    <strong>${percent}% concluído</strong>
+    <span>${arrived.toLocaleString('pt-BR')} de ${total.toLocaleString('pt-BR')} unidades no destino</span>
     <progress aria-label="Recebimento" value="${arrived}" max="${total || 1}"></progress>
    </div>
   </header>
   <div class="move-metrics" aria-label="Quantidades por etapa">
-   <button data-stage=""><small>Inventário total</small><strong>${total}</strong></button><button data-stage="origin"><small>Na igreja antiga</small><strong>${origin}</strong></button>
-   <button data-stage="transit"><small>Em transporte</small><strong>${transit}</strong></button><button data-stage="received"><small>Na nova igreja</small><strong>${arrived}</strong></button>
+   ${metrics.map(([key,label,value,icon]) => `<button data-stage="${key}"><span class="move-metric-icon" aria-hidden="true">${icon}</span>
+    <small>${label}</small><strong>${value.toLocaleString('pt-BR')}</strong></button>`).join('')}
   </div>
-  <section class="move-panel move-inventory">
+  <div class="move-overview">
+   <section class="move-panel move-flow"><h2>Fluxo da mudança</h2><ol>
+    ${metrics.slice(1).map(([,label,value,icon]) => `<li><div aria-hidden="true">${icon}</div><strong>${value.toLocaleString('pt-BR')}</strong><small>${label}</small></li>`).join('')}
+   </ol></section>
+   <section class="move-panel move-checkpoints"><h2>Progresso geral</h2><div>
+    <div class="move-ring" style="--progress:${percent}%"><strong>${percent}%</strong></div>
+    <ul>${checkpoints.map(([done,label]) => `<li><span class="${done ? 'done' : ''}" aria-label="${done ? 'Concluído' : 'Pendente'}">${done ? '✓' : '○'}</span>${label}</li>`).join('')}</ul>
+   </div></section>
+  </div>
+  <section id="move-inventory" class="move-panel move-inventory">
    <div class="move-bar"><h2>${state.admin ? 'Grupos e inventário' : 'Inventário do grupo'}</h2>
     <div class="move-actions">
      ${state.admin ? '<button class="move-primary" data-action="group">Criar grupo</button>' : ''}
@@ -158,12 +200,12 @@
    <div class="move-filters">
     ${state.groups.length > 1 ? `<label>Grupo<select id="move-filter"><option value="">Todos os grupos</option>${state.groups.map(group => `<option value="${group.id}">${escape(group.name)}</option>`).join('')}</select></label>` : ''}
     <label>Etapa<select id="move-stage"><option value="">Todas as etapas</option><option value="origin">Na igreja antiga</option><option value="transit">Em transporte</option><option value="received">Na nova igreja</option><option value="pending">Falta chegar</option><option value="complete">Conferido</option></select></label>
-    <label>Buscar item ou local<input type="search" id="move-search" value="${escape(search)}"></label>
+    <label>Buscar grupo, item ou local<input type="search" id="move-search" value="${escape(search)}"></label>
    </div>
    <p class="move-status" role="status"></p>
   </section>
   <div id="move-groups"></div>
-  <details class="move-panel move-log" ${historyOpen ? 'open' : ''}><summary>Histórico de conferência <small>${state.history.length} registros</small></summary>
+  <details id="move-history" class="move-panel move-log" ${historyOpen ? 'open' : ''}><summary>Histórico de conferência <small>${state.history.length} registros</small></summary>
    ${state.history.length ? `<ol class="move-history">${state.history.map(event => `<li><strong>${escape(items.get(event.itemId)?.name)}</strong> · ${actions[event.action]}: ${event.quantity}<br><small>${time.format(new Date(event.at))} · ${escape(event.by)}${event.note ? ' · '+escape(event.note) : ''}</small></li>`).join('')}</ol>` : '<p>Nenhuma movimentação registrada.</p>'}
   </details>`;
   const filter = root.querySelector('#move-filter');
@@ -180,6 +222,17 @@
    groups();
   }
   stageFilter.onchange = event => setStage(event.target.value);
+  root.querySelectorAll('[data-jump]').forEach(button => {
+   button.onclick = () => {
+    root.querySelectorAll('[data-jump]').forEach(entry => entry.removeAttribute('aria-current'));
+    button.setAttribute('aria-current','location');
+    if (button.hasAttribute('data-filter')) setStage(button.dataset.filter);
+    const target = root.querySelector('#'+button.dataset.jump);
+    if (target.tagName === 'DETAILS') target.open = true;
+    target.scrollIntoView({block:'start'});
+   };
+  });
+  root.querySelector('[data-jump]').setAttribute('aria-current','location');
   root.querySelectorAll('[data-stage]').forEach(button => {
    button.onclick = () => setStage(button.dataset.stage);
   });
