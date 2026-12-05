@@ -86,12 +86,16 @@ async function editAdminAccess(client){
  <button class="btn">Salvar login</button></form>`);
  const status=dialog.querySelector('[data-access-status]'),form=dialog.querySelector('form');
  const url='/api/admin-access?'+new URLSearchParams({product:client.product,id:client.id});
- async function request(method,body){
+ async function request(method,body,path=url){
   const session=(await window.BOLT_SUPABASE.auth.getSession()).data?.session;
   if(!session?.access_token)throw Error('Entre novamente no Master.');
-  const response=await fetch(url,{method,headers:{authorization:'Bearer '+session.access_token,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
+  const response=await fetch(path,{method,headers:{authorization:'Bearer '+session.access_token,'content-type':'application/json'},...(body?{body:JSON.stringify(body)}:{})});
   const result=await response.json();
-  if(!response.ok)throw Error(result.error||'Não foi possível atualizar o acesso.');
+  if(!response.ok){
+   const error=Error(result.error||'Não foi possível atualizar o acesso.');
+   error.code=result.code;
+   throw error;
+  }
   return result;
  }
  try{
@@ -112,7 +116,34 @@ async function editAdminAccess(client){
    }catch(error){status.textContent=error.message}
    finally{button.disabled=false}
   };
- }catch(error){status.textContent=error.message}
+ }catch(error){
+  if(error.code!=='no_admin_access'||client.product!=='church'){
+   status.textContent=error.message;
+   return;
+  }
+  const button=form.querySelector('button');
+  const password=form.elements.password;
+  form.elements.name.value=client.owner_name||'';
+  form.elements.email.value=client.contact_email||'';
+  password.required=true;
+  password.closest('label').firstChild.textContent='Senha provisória (mínimo de 12 caracteres)';
+  button.textContent='Criar login administrativo';
+  form.hidden=false;
+  status.textContent='O login será criado e vinculado a esta igreja ao salvar.';
+  form.onsubmit=async event=>{
+   event.preventDefault();
+   if(button.disabled)return;
+   button.disabled=true;
+   status.textContent='Criando login…';
+   try{
+    await request('POST',{...Object.fromEntries(new FormData(form)),product:'church',slug:client.slug},'/api/provision-commercial');
+    password.value='';
+    form.hidden=true;
+    status.textContent='Login criado e vinculado à igreja.';
+   }catch(error){status.textContent=error.message}
+   finally{button.disabled=false}
+  };
+ }
 }
 function modal(title,html){$('v35-dialog')?.remove();const d=document.createElement('dialog');d.id='v35-dialog';d.className='bolt-shell-dialog';d.innerHTML=`<header><h2>${esc(title)}</h2><button type="button" data-close aria-label="Fechar">×</button></header>${html}`;document.body.append(d);d.querySelector('[data-close]').onclick=()=>d.close();d.addEventListener('close',()=>d.remove());d.showModal();return d}
 function subscription(id){const c=data.clients.find(c=>c.id===id);if(!c)return;const s=sub(c),d=modal('Assinatura · '+c.name,`<form><label>Plano<select name="plan_id"><option value="">Sem restrição de módulos</option>${data.plans.filter(p=>p.product===c.product).map(p=>`<option value="${p.id}" ${s?.plan_id===p.id?'selected':''}>${esc(p.name)} · ${money(p.monthly_fee)}</option>`).join('')}</select></label><label>Valor mensal negociado (R$)<input name="monthly_fee" type="number" min="0" step="0.01" required value="${s?.monthly_fee??c.monthly_fee??0}"></label>${c.product==='barber'&&data.plans.some(p=>p.barber_terms)?`<label>Barbeiros adicionais<input name="barber_addons" type="number" min="0" step="1" required value="${s?.barber_addons??0}"></label>`:''}<label>Situação<select name="status">${['active','trial','paused','cancelled'].map(k=>`<option value="${k}" ${s?.status===k?'selected':''}>${states[k]}</option>`).join('')}</select></label><p>Este controle registra o contrato. Pausar o acesso ao sistema é feito no cadastro do cliente.</p><button type="submit">Salvar assinatura</button><p class="v35-form-status" role="status"></p></form>`);const f=d.querySelector('form');const suggest=()=>{const p=data.plans.find(p=>p.id===f.elements.plan_id.value),addons=f.elements.barber_addons;if(!p)return;if(addons){addons.max=p.barber_terms?.max_addons??0;addons.value=Math.min(Number(addons.value),Number(addons.max));}f.elements.monthly_fee.value=(Number(p.monthly_fee)+Number(addons?.value??0)*Number(p.barber_terms?.addon_fee??0)).toFixed(2)};f.elements.plan_id.onchange=suggest;if(f.elements.barber_addons)f.elements.barber_addons.onchange=suggest;f.onsubmit=async e=>{if(await saveForm(e,'subscription',f=>({product:c.product,slug:c.slug,plan_id:f.get('plan_id'),monthly_fee:Number(f.get('monthly_fee')),status:f.get('status'),...(f.has('barber_addons')?{barber_addons:Number(f.get('barber_addons'))}:{})})))d.close()}}
