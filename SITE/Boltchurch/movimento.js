@@ -1,7 +1,10 @@
 (() => {
  'use strict';
- const root = document.querySelector('#movement');
- const dialog = document.querySelector('#movement-dialog');
+ window.BOLT_MOVEMENT = { mount };
+ function mount(container) {
+ if (!container) return;
+ const root = container.querySelector('#movement');
+ const dialog = container.querySelector('#movement-dialog');
  const client = window.BOLT_WORKSPACE.client();
  const endpoint = '/api/church-movement?slug=pibinhumas';
  const currency = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'});
@@ -43,7 +46,6 @@
   if (!response.ok) throw Error(data.error || 'Movimento indisponível.');
   return data;
  }
- const back = '<a class="move-button" href="/Boltchurch/?slug=pibinhumas">Painel da igreja</a>';
  function render() {
   if (!state.campaigns.some(entry=>entry.id===campaignId)) campaignId = state.campaigns[0]?.id;
   const booklets = state.booklets.filter(entry=>entry.campaignId===campaignId);
@@ -61,25 +63,31 @@
    }
   }
   const metrics = [
-   ['Total previsto',totals.expected],['Total recebido',totals.received],['Saldo a receber',totals.expected-totals.received],
-   ['Vencimentos no mês',totals.monthDue],['Recebido no mês',totals.monthPaid],['Em atraso hoje',totals.late]
+   ['Total previsto',totals.expected],['Total recebido',totals.received,'received'],['Saldo a receber',totals.expected-totals.received],
+   ['Vencimentos no mês',totals.monthDue],['Recebido no mês',totals.monthPaid,'received'],['Em atraso hoje',totals.late,'late']
   ];
-  root.innerHTML = `<div class="movement-bar">${back}<button data-action="refresh">Atualizar</button></div>
-   <header class="move-hero"><div><small class="move-eyebrow">${esc(state.church)}</small><h1>Movimento</h1><p>Acompanhe os carnês, os vencimentos e os pagamentos da campanha.</p></div></header>
-   <section class="move-panel">
-    <div class="movement-bar"><h2>Campanhas e carnês</h2><div class="move-actions">
-     <button data-action="campaign">+ Criar movimento</button>
-     ${campaignId ? '<button data-action="booklet" class="move-primary">+ Novo carnê</button>' : ''}
-    </div></div>
-    ${campaignId ? `<div class="movement-filters move-filters">
-     <label>Movimento<select id="movement-campaign">${state.campaigns.map(entry=>`<option value="${esc(entry.id)}">${esc(entry.name)}</option>`).join('')}</select></label>
-     <label>Mês de referência<input id="movement-month" type="month" value="${esc(month)}"></label>
-     <label>Buscar participante ou carnê<input id="movement-query" type="search" value="${esc(query)}"></label>
-    </div>` : '<p>Crie o primeiro movimento para cadastrar os carnês.</p>'}
-    <p role="status" class="move-status"></p>
-   </section>
-   ${campaignId ? `<div class="movement-metrics">${metrics.map(([label,value])=>`<article class="move-panel"><small>${label}</small><strong>${money(value)}</strong></article>`).join('')}</div>
-   <section class="move-panel"><div class="movement-bar"><h2>Participantes</h2><small>${booklets.length} carnê(s)</small></div><div class="movement-list"></div></section>` : ''}`;
+  const progress = totals.expected ? Math.min(100,Math.round(totals.received/totals.expected*100)) : 0;
+  const title = state.campaigns.find(entry=>entry.id===campaignId)?.name;
+  root.innerHTML = `<header class="movement-hero">
+   <div><span>${esc(state.church)}</span><h1>Movimento</h1><p>${title ? esc(title) : 'Campanhas e contribuições da igreja'}</p></div>
+   <div class="movement-actions"><button data-action="refresh">Atualizar</button>
+    ${campaignId ? '<button data-action="booklet" class="movement-primary">+ Novo carnê</button>' : '<button data-action="campaign" class="movement-primary">+ Criar movimento</button>'}
+   </div>
+   ${campaignId ? `<div class="movement-progress"><div><small>Progresso da arrecadação</small><strong>${progress}%</strong></div>
+    <progress aria-label="Progresso da arrecadação" max="100" value="${progress}"></progress></div>` : ''}
+  </header>
+  ${campaignId ? `<section class="movement-panel movement-filters">
+   <label>Movimento<select id="movement-campaign">${state.campaigns.map(entry=>`<option value="${esc(entry.id)}">${esc(entry.name)}</option>`).join('')}</select></label>
+   <label>Mês de referência<input id="movement-month" type="month" value="${esc(month)}"></label>
+   <button data-action="campaign">+ Criar movimento</button>
+  </section>
+  <div class="movement-metrics">${metrics.map(([label,value,tone])=>`<article class="movement-panel" data-tone="${tone||''}"><small>${label}</small><strong>${money(value)}</strong></article>`).join('')}</div>
+  <section class="movement-panel">
+   <div class="movement-bar"><div><h2>Carnês e participantes</h2><small>${booklets.length} carnê(s)</small></div>
+    <label>Buscar participante ou carnê<input id="movement-query" type="search" value="${esc(query)}"></label></div>
+   <div class="movement-list"></div>
+  </section>` : `<section class="movement-panel movement-empty"><h2>Crie seu primeiro movimento</h2><p>Em seguida, cadastre os carnês da campanha para acompanhar as parcelas e os pagamentos.</p></section>`}
+  <p role="status" class="move-status"></p>`;
   if(!campaignId) return;
   const selector = root.querySelector('#movement-campaign');
   selector.value = campaignId;
@@ -94,8 +102,9 @@
     .map(entry=>{
      const installments=schedule(entry);
      const next=installments.find(part=>part.remaining>0);
+     const initials=entry.name.split(/\s+/).slice(0,2).map(word=>word[0]).join('').toUpperCase();
      return `<article class="movement-entry">
-      <div><strong>${esc(entry.name)}</strong><small>${entry.code ? 'Carnê '+esc(entry.code)+' · ' : ''}${installments.filter(part=>!part.remaining).length}/30 quitadas</small></div>
+      <div class="movement-person"><span aria-hidden="true">${esc(initials)}</span><div><strong>${esc(entry.name)}</strong><small>${entry.code ? 'Carnê '+esc(entry.code)+' · ' : ''}${installments.filter(part=>!part.remaining).length}/30 quitadas</small></div></div>
       <div><small>Valor mensal</small><strong>${money(entry.monthlyCents)}</strong></div>
       <div><small>Próxima em aberto</small><strong>${next ? brDate(next.due) : 'Quitado'}</strong></div>
       <button data-action="open" data-id="${esc(entry.id)}">Ver parcelas</button>
@@ -106,10 +115,10 @@
   list();
  }
  async function load() {
-  try { state = await api(); render(); }
+  try { state = await api(); if(root.isConnected) render(); }
   catch(error) {
    if(state && root.querySelector('.move-status')) root.querySelector('.move-status').textContent=error.message;
-   else root.innerHTML = `<section class="move-panel"><h1>Movimento</h1><p role="alert">${esc(error.message)}</p><div class="move-actions">${back}<button data-action="refresh">Tentar novamente</button></div></section>`;
+   else root.innerHTML = `<section class="movement-panel"><h1>Movimento</h1><p role="alert">${esc(error.message)}</p><div class="movement-actions"><button data-action="refresh">Tentar novamente</button></div></section>`;
   } finally { root.removeAttribute('aria-busy'); }
  }
  function content(title,html,wide=false) {
@@ -156,8 +165,8 @@
    reverse:['Estornar pagamento','<p>O valor voltará ao saldo em aberto. O registro original ficará no histórico.</p><label>Motivo do estorno<input name="note" required maxlength="200"></label>','Confirmar estorno']
   };
   const [title,fields,label]=config[action];
-  content(title,`<form>${fields}<p class="move-status" role="status"></p><div class="move-actions">
-   <button type="button" data-close>Cancelar</button><button class="move-primary" type="submit">${label}</button></div></form>`);
+  content(title,`<form>${fields}<p class="move-status" role="status"></p><div class="movement-actions">
+   <button type="button" data-close>Cancelar</button><button class="movement-primary" type="submit">${label}</button></div></form>`);
   const cancel=dialog.querySelector('[data-close]');
   const submit=dialog.querySelector('[type=submit]');
   cancel.onclick=()=>booklet?openBooklet(booklet):dialog.close();
@@ -192,4 +201,5 @@
   else form(action);
  });
  void load();
+ }
 })();
