@@ -1,0 +1,31 @@
+.movement { width:min(1230px,100%); grid-template-columns:minmax(0,1fr) }
+.movement .move-hero > div { max-width:min(650px,70%) }
+.movement .move-hero::after { opacity:.55 }
+.movement-bar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap }
+.movement-filters { display:grid; grid-template-columns:2fr 1fr 2fr; gap:12px }
+.movement-metrics { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px }
+.movement-metrics article { padding:15px 17px }
+.movement-metrics strong { display:block; font-size:clamp(18px,2.6vw,30px); letter-spacing:-.035em; overflow-wrap:anywhere }
+.movement-metrics article:nth-child(5) { background:#e1f4e9 }
+.movement-metrics article:nth-child(6) { background:#fff4e3 }
+.movement-list { display:grid; gap:8px; margin-top:12px }
+.movement-entry { display:grid; grid-template-columns:minmax(0,1.6fr) 1fr 1fr auto; align-items:center; gap:10px; padding:10px 0; border-top:1px solid var(--line) }
+.movement-entry strong,.movement-entry small { display:block; overflow-wrap:anywhere }
+.movement-summary { display:grid; gap:9px }
+.movement-rows { display:grid; gap:7px; margin:12px 0 }
+.movement-installment { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:8px; border:1px solid var(--line); border-radius:9px; padding:8px }
+.movement-installment button { min-height:34px }
+.movement-tag { font-size:.75rem; padding:2px 7px; border-radius:12px; background:#e5eee9; display:inline-block }
+.movement-tag[data-status="Vencida"],.movement-tag[data-status="Parcial em atraso"] { background:#fbe8d1; color:#794714 }
+.movement-tag[data-status="Paga"] { background:#d7efe1; color:#145d42 }
+.movement-history { display:grid; gap:5px; margin:8px 0; padding:0; list-style:none }
+.movement-history li { padding:7px; border-bottom:1px solid var(--line); overflow-wrap:anywhere }
+.movement-wide { width:min(720px,calc(100vw - 24px)) }
+@media(max-width:650px) {
+ .movement .move-hero > div { max-width:100% }
+ .movement-filters { grid-template-columns:1fr }
+ .movement-metrics { grid-template-columns:repeat(2,minmax(0,1fr)) }
+ .movement-entry { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:end }
+ .movement-entry > div:first-child { grid-column:1/-1 }
+ .movement-entry button { grid-column:1/-1 }
+}
